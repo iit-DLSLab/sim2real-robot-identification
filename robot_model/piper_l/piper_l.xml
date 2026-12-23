@@ -37,7 +37,7 @@
           <inertial pos="0.258453 -0.00907882 0.00209824" quat="0.33951 0.630002 0.324014 0.618745" mass="1.16404" diaginertia="0.0162743 0.0162573 0.000956571" />
           <joint name="joint2" pos="0 0 0" axis="0 0 1" range="0 3.1415926000000001" limited="true" armature="0.28520081204750464" damping="1.8770159815408525" frictionloss="0.9436744201073834" />
           <geom class="visual" material="gray" mesh="link2" />
-          <geom class="collision" size="0.04 0.02" quat="0.707107 0 0 0.707107" type="capsule" />
+          <geom class="collision" size="0.03 0.02" quat="0.707107 0 0 0.707107" type="capsule" />
           <geom class="collision" size="0.03 0.1" pos="0.15 -0.025 0" quat="0.703163 0 0.703163 -0.105474" type="capsule" />
         
           <body name="link3" pos="0.33823 0 0" quat="0.624016 0 0 -0.781412">
