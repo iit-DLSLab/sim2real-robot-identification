@@ -23,3 +23,7 @@ sysid_mujoco/results/
 
 # Pixi
 .pixi/
+
+# G1 recordings: 16 MB each, only the ones converted for Isaac Lab are tracked
+datasets/g1/*.npz
+datasets/g1_sim/

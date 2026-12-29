@@ -10,7 +10,7 @@
 
 ## Overwiew
 
-A system identification routine for IsaacLab and Mujoco, to estimate **motor parameters**, **inertia**, **mass**, and **center of mass**. It provides scripts for data collection on the real robot (the robot should be in the air with the base fixed if a quadruped, or on a table if a manipulator). 
+A system identification routine for IsaacLab and Mujoco, to estimate **motor parameters**, **inertia**, **mass**, and **center of mass**. It provides scripts for data collection on the real robot (the robot should be in the air with the base fixed if a quadruped, on a table if a manipulator, or lying on its back if a [G1](./sysid_mujoco/g1)). 
 This repo interfaces directly with [Pace](https://github.com/leggedrobotics/pace-sim2real) and the new [sys-id functionality](https://github.com/google-deepmind/mujoco/blob/main/python/mujoco/sysid/README.md) of Mujoco.
 
 The models (usd and xml) identified so far can be found in the folder **robot_model**. 
@@ -23,6 +23,7 @@ The models (usd and xml) identified so far can be found in the folder **robot_mo
 | [a2](./robot_model/a2) | 2026-11-07 | 2026-09-30 | ✓ |
 | [aliengo](./robot_model/aliengo) | 2026-11-07 | 2026-09-30 | ✓ |
 | [b2](./robot_model/b2) | 2026-11-07 | 2026-09-30 |  |
+| [g1](./robot_model/g1) | 2026-12-30 | 2026-12-30 | ✓ |
 | [go2](./robot_model/go2) | 2026-11-07 | 2026-09-30 | ✓ |
 | [hyqreal2](./robot_model/hyqreal2) | 2026-11-07 | 2026-09-30 | X |
 | [piper_l](./robot_model/piper_l) | 2026-12-23 | 2026-09-30 | ✓ |

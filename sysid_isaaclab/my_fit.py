@@ -32,6 +32,10 @@ parser.add_argument(
         "environments. By default, the data_dir of the task."
     ),
 )
+parser.add_argument("--init-params", type=str, default=None, metavar="PATH",
+                    help="Start from the params of a previous run (mean_XXX.pt) instead of the middle of the bounds.")
+parser.add_argument("--sigma", type=float, default=None, help="Initial step of CMA-ES, in half widths of the bounds.")
+parser.add_argument("--max-iterations", type=int, default=None, help="Maximum number of iterations of CMA-ES.")
 # optional inertial params, with the same options of sysid_mujoco/my_fit.py
 parser.add_argument("--identify-link-mass", action="store_true", help="Also identify the mass of the selected bodies.")
 parser.add_argument(
@@ -160,7 +164,7 @@ def expand_data_files(entries, base_dir):
     return data_files
 
 
-def load_trajectories(data_files, device):
+def load_trajectories(data_files, device, same_gains=True):
     """Stack the recorded trajectories, padded to the longest one by holding their last sample.
 
     Returns the first dataset (logged by the optimizer), the target and measured joint positions (K, T, J) and
@@ -169,7 +173,7 @@ def load_trajectories(data_files, device):
     # Dataset files are trusted and may contain non-tensor Python objects.
     datasets = [load_torch_data_compat(data_file) for data_file in data_files]
     # the actuator gains are set by the task, so they must be the same in all recordings
-    for gain in ("kp", "kd"):
+    for gain in ("kp", "kd") if same_gains else ():
         values = [torch.as_tensor(data[gain]) for data in datasets if gain in data]
         if any(not torch.equal(value, values[0]) for value in values[1:]):
             raise ValueError(f"The datasets were recorded with different `{gain}`, but they share the actuator gains.")
@@ -271,6 +275,8 @@ class BackendAgnosticSimulatorMixin:
         )
         articulation.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(initial_position), joint_ids=joint_ids)
         for drive_type in articulation.actuators.keys():
+            if not hasattr(articulation.actuators[drive_type], "update_encoder_bias"):
+                continue  # joints held still, not identified
             drive_indices = articulation.actuators[drive_type].joint_indices
             if isinstance(drive_indices, slice):
                 all_idx = torch.arange(joint_ids.shape[0], device=joint_ids.device)
@@ -294,6 +300,18 @@ class BackendAgnosticCMAESOptimizer(BackendAgnosticSimulatorMixin, CMAESOptimize
         )
         if num_pace_params < bounds.shape[0]:
             self._append_params(bounds, log_scale, sigma)
+
+    def start_from(self, sim_params):
+        """Move the center of the search to the given params, before the first iteration."""
+        if self.log_scale is not None and bool(self.log_scale.any()):
+            raise ValueError("--init-params does not support inertial params.")
+        low, high = self.bounds[:, 0], self.bounds[:, 1]
+        width = torch.where(high > low, high - low, 1.0)
+        mean = torch.where(high > low, 2.0 * (sim_params.to(low) - low) / width - 1.0, 0.0).clamp(-0.99, 0.99)
+        self.optimizer = cmaes.CMA(
+            mean=mean.double().cpu().numpy(), sigma=self.optimizer._sigma, bounds=self.optimizer._bounds, seed=0,
+            population_size=self.optimizer.population_size)
+        self._reset_population()
 
     def _append_params(self, bounds, log_scale, sigma):
         """Rebuild the CMA-ES state and the param buffers on all params, as CMAESOptimizer.__init__ does."""
@@ -330,7 +348,11 @@ def main(env_cfg):
         data_files = expand_data_files(args_cli.dataset, Path.cwd())
     else:
         data_files = expand_data_files(env_cfg.sim2real.data_dir, project_root() / "data")
-    data, target_dof_pos, measured_dof_pos, recorded_steps = load_trajectories(data_files, env_cfg.sim.device)
+    # tasks that need more than the joint trajectories (g1) read the same files
+    env_cfg.sim2real.data_dir = [str(data_file) for data_file in data_files]
+    data, target_dof_pos, measured_dof_pos, recorded_steps = load_trajectories(
+        data_files, env_cfg.sim.device, same_gains=not getattr(env_cfg, "gains_from_datasets", False)
+    )
     num_trajectories = len(data_files)
     num_candidates = args_cli.num_envs // num_trajectories
     if num_candidates < 2:
@@ -386,11 +408,11 @@ def main(env_cfg):
         population_size=num_candidates,
         log_dir=log_dir,
         joint_order=joint_order,
-        max_iteration=env_cfg.sim2real.cmaes.max_iteration,
+        max_iteration=args_cli.max_iterations or env_cfg.sim2real.cmaes.max_iteration,
         data=data,
         device=env.unwrapped.device,
         epsilon=env_cfg.sim2real.cmaes.epsilon,
-        sigma=env_cfg.sim2real.cmaes.sigma,
+        sigma=args_cli.sigma or env_cfg.sim2real.cmaes.sigma,
         save_interval=env_cfg.sim2real.cmaes.save_interval,
         save_optimization_process=env_cfg.sim2real.cmaes.save_optimization_process,
         separate_dynamic_friction=env_cfg.sim2real.separate_dynamic_friction,
@@ -398,6 +420,8 @@ def main(env_cfg):
         log_scale=log_scale,
         body_params=body_params,
     )
+    if args_cli.init_params:
+        opt.start_from(torch.load(args_cli.init_params, map_location=bounds_params.device))
     # the optimizer logs the first dataset only
     update_run_config(opt.writer.log_dir, data_files=[str(data_file) for data_file in data_files])
 
