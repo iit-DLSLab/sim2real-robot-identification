@@ -44,3 +44,13 @@ gym.register(
         "env_cfg_entry_point": "tasks.piper_l_pace_env_cfg:PiperLPaceEnvCfg",
     },
 )
+
+for limb in ("LeftArm", "RightArm", "LeftLeg", "RightLeg"):
+    gym.register(
+        id=f"IsaacLab-Pace-g1-{limb}",
+        entry_point="tasks.g1_pace_env_cfg:G1PaceEnv",
+        disable_env_checker=True,
+        kwargs={
+            "env_cfg_entry_point": f"tasks.g1_pace_env_cfg:G1{limb}PaceEnvCfg",
+        },
+    )
